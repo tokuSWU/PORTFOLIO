@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9e8e4">
 <title>Tokupu Swu Portfolio</title>
 <meta name="description" content="Architecture portfolio of Tokupu Swu, as an interactive flipbook.">
 <meta property="og:type" content="website">
@@ -38,6 +39,18 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
+html{
+  -webkit-tap-highlight-color:transparent;   /* no grey flash on tap: buttons have their own press state */
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior:none;                  /* no pull-to-refresh or page bounce behind the book */
+}
+body{height:100dvh}                          /* tracks the visible area as the phone's address bar shows and hides */
+button{
+  touch-action:manipulation;                 /* fire taps immediately, no double-tap-zoom wait */
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  transition:transform .12s cubic-bezier(.23,1,.32,1),background-color .12s,color .12s,border-color .12s;
+}
+button:active:not(:disabled){transform:scale(.96)}   /* feedback the moment a finger lands */
 body{
   background-color:var(--table);
   background-image:
@@ -57,7 +70,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 /* title rail */
 .rail{
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:14px 20px;
+  padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left));
 }
 .name{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
 .name h1{
@@ -70,14 +83,14 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
   background:var(--paper);border:1px solid var(--ink);border-radius:2px;
   padding:.6em .95em;letter-spacing:.06em;text-transform:uppercase;font-size:.92em;
 }
-.tool:hover,.tool[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.tool[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 
 /* stage and book */
 .stage{position:relative;display:grid;place-items:center;overflow:hidden;min-height:0;padding:0 16px;touch-action:none}
 .rig{position:absolute;left:50%;top:50%;width:0;height:0;transition:transform .25s ease;will-change:transform}
 .rig.zoomed{transition:transform .08s linear;cursor:zoom-out}
 .book{
-  position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;
+  position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   cursor:grab;will-change:transform;
 }
 /* soft shadow on the table; script resizes it to whatever the book covers as the covers swing */
@@ -133,19 +146,19 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 }
 
 /* controls */
-.deck{padding:10px 20px 14px;display:grid;gap:10px;justify-items:center}
+.deck{padding:10px max(20px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left));display:grid;gap:10px;justify-items:center}
 .pager{display:flex;align-items:center;gap:14px}
 .arrow{
-  width:38px;height:38px;border-radius:50%;border:1px solid var(--ink);background:var(--paper);
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);background:var(--paper);
   display:grid;place-items:center;font-size:16px;line-height:1;
 }
-.arrow:hover:not(:disabled){background:var(--pen);border-color:var(--pen);color:var(--paper)}
+
 .arrow:disabled{opacity:.3;cursor:default}
 .count{font-variant-numeric:tabular-nums;letter-spacing:.08em;text-transform:uppercase;min-width:13ch;text-align:center}
 .count b{font-weight:500;color:var(--pen)}
 .hint{color:var(--muted);margin:0;text-align:center}
 .strip{
-  display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px 2px 6px;
+  display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px 2px 6px;overscroll-behavior-x:contain;
   scrollbar-width:thin;
 }
 .thumb{
@@ -157,7 +170,12 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
   position:absolute;left:3px;bottom:2px;font-style:normal;font-size:9px;color:var(--muted);
   background:rgba(255,255,255,.85);padding:0 3px;font-variant-numeric:tabular-nums;
 }
-.thumb:hover{border-color:var(--ink)}
+/* hover only where a real pointer can hover, so taps don't leave buttons stuck lit */
+@media (hover:hover) and (pointer:fine){
+  .tool:hover{background:var(--ink);color:var(--paper)}
+  .arrow:hover:not(:disabled){background:var(--pen);border-color:var(--pen);color:var(--paper)}
+  .thumb:hover{border-color:var(--ink)}
+}
 .thumb:focus-visible{outline-color:var(--ink)}
 .thumb[aria-current="true"]{border-color:var(--pen);box-shadow:0 0 0 1px var(--pen)}
 .thumb[aria-current="true"] i{color:var(--pen)}
@@ -234,7 +252,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
   // states 1 to 11 are PDF spreads 2 to 12.
   // leaf 0: front = cover, back = left page of spread 2
   // leaf i: front = right page of spread i+1, back = left page of spread i+2 (the last back is the back cover)
-  var leaves = [], angle = [], moving = [], raf = [], shades = [], dims = [], zs = [];
+  var leaves = [], angle = [], moving = [], raf = [], shades = [], dims = [], zs = [], vel = [];
   var ground = div('ground'); book.appendChild(ground);
   for (var i = 0; i < L; i++){
     var leaf = div('leaf');
@@ -249,7 +267,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     f.appendChild(sf); b.appendChild(sb); shades.push([sf, sb]); dims.push('0'); zs.push(0);
     leaf.appendChild(f); leaf.appendChild(b);
     book.appendChild(leaf);
-    leaves.push(leaf); angle.push(0); moving.push(false); raf.push(0);
+    leaves.push(leaf); angle.push(0); moving.push(false); raf.push(0); vel.push(0);
   }
 
   var RINGS = 30;
@@ -431,20 +449,29 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     try { strip.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' }); } catch (e) { strip.scrollLeft = target; }
   }
   function ease(t){ return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-  function animate(i, to, dur){
+  // Each leaf is a critically damped spring on its angle. Retargeting keeps the current
+  // velocity, so a page can be caught, reversed or redirected mid-turn without a jump.
+  // dur is roughly the time to come to rest; v0 (deg/ms) seeds the velocity after a flick.
+  function animate(i, to, dur, v0){
     cancelAnimationFrame(raf[i]);
-    var from = angle[i];
-    if (reduce || from === to){ moving[i] = false; setAngle(i, to); settle(); return; }
-    dur = dur * Math.max(.35, Math.abs(to - from) / 180);
+    if (v0 !== undefined) vel[i] = v0;
+    if (reduce){ vel[i] = 0; moving[i] = false; setAngle(i, to); settle(); return; }
+    if (Math.abs(angle[i] - to) < .05 && Math.abs(vel[i]) < .002){ moving[i] = false; setAngle(i, to); settle(); return; }
+    var w = 6.6 / dur, last = 0;
     moving[i] = true;
-    var t0 = 0;
     settle();
     raf[i] = requestAnimationFrame(function step(now){
-      if (!t0) t0 = now;
-      var t = Math.min(1, (now - t0) / dur);
-      setAngle(i, from + (to - from) * ease(t));
-      if (t < 1){ raf[i] = requestAnimationFrame(step); }
-      else { moving[i] = false; settle(); }
+      var dt = last ? Math.min(64, now - last) : 16.7; last = now;
+      var x = angle[i] - to, v = vel[i], e = Math.exp(-w * dt);
+      var nx = (x + (v + w * x) * dt) * e;
+      vel[i] = (v - w * (v + w * x) * dt) * e;
+      var a = to + nx;
+      if (a < -180){ a = -180; vel[i] = 0; } else if (a > 0){ a = 0; vel[i] = 0; }   // a page lands flat, it never passes through the book
+      if (Math.abs(a - to) < .05 && Math.abs(vel[i]) < .002){
+        vel[i] = 0; moving[i] = false; setAngle(i, to); settle(); return;
+      }
+      setAngle(i, a);
+      raf[i] = requestAnimationFrame(step);
     });
   }
   function home(i){ return i < cur ? -180 : 0; }   // where leaf i belongs for the current spread
@@ -497,30 +524,43 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     applyZoom();
   }
 
-  // drag or click to turn
-  var drag = null;
+  // Drag to turn. While the finger is down the page edge sits exactly under it (no easing);
+  // on release the spring takes over at the speed the finger was moving.
+  // A page already turning can be caught and dragged back.
+  var drag = null, DEG = 180 / Math.PI;
+  function pagePx(){ return W / 2 * camS; }
+  function spineX(){ var r = book.getBoundingClientRect(); return r.left + r.width / 2; }
   book.addEventListener('pointerdown', function(e){
     if (zoomed || single || e.button > 0) return;
-    var r = book.getBoundingClientRect();
-    var right = e.clientX > r.left + r.width / 2;
-    var i = right ? cur : cur - 1;
-    drag = { x: e.clientX, right: right, i: (i >= 0 && i < L) ? i : -1, moved: false, id: e.pointerId };
+    var sx = spineX(), pw = pagePx(), i = -1, best = pw * .6, caught = false;
+    for (var k = 0; k < L; k++){                       // a turning page under the finger wins
+      if (!moving[k]) continue;
+      var d = Math.abs(sx + pw * Math.cos(angle[k] / DEG) - e.clientX);
+      if (d < best){ best = d; i = k; caught = true; }
+    }
+    var right = e.clientX > sx;
+    if (!caught){ i = right ? cur : cur - 1; if (i < 0 || i >= L) i = -1; }
+    if (caught){ cancelAnimationFrame(raf[i]); vel[i] = 0; moving[i] = true; book.classList.add('dragging'); }
+    drag = { x: e.clientX, a0: i >= 0 ? angle[i] : 0, i: i, right: right, moved: caught, id: e.pointerId,
+             trail: [[e.timeStamp, e.clientX]] };
     try { book.setPointerCapture(e.pointerId); } catch (err) {}
   });
   book.addEventListener('pointermove', function(e){
     if (!drag || drag.i < 0 || e.pointerId !== drag.id) return;
     var dx = e.clientX - drag.x;
+    drag.trail.push([e.timeStamp, e.clientX]);
+    if (drag.trail.length > 8) drag.trail.shift();
     if (!drag.moved){
       if (Math.abs(dx) < 5) return;
       drag.moved = true;
-      cancelAnimationFrame(raf[drag.i]);
+      cancelAnimationFrame(raf[drag.i]); vel[drag.i] = 0;
       moving[drag.i] = true;
       book.classList.add('dragging');
       settle();
     }
-    var base = drag.right ? 0 : -180;
-    var a = base + dx / (W / 2 * camS * 1.25) * 180;
-    setAngle(drag.i, Math.max(-180, Math.min(0, a)));
+    // the page edge sits at cos(angle) of a page width from the spine; keep it under the finger
+    var rel = Math.cos(drag.a0 / DEG) + dx / pagePx();
+    setAngle(drag.i, -Math.acos(Math.max(-1, Math.min(1, rel))) * DEG);
   });
   function endDrag(e){
     if (!drag || (e && e.pointerId !== drag.id)) return;
@@ -531,15 +571,28 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
       if (e && e.type === 'pointerup') goTo(cur + (d.right ? 1 : -1));
       return;
     }
-    var a = angle[d.i], before = cur;
-    if (d.right && a < -55) cur = d.i + 1;
-    else if (!d.right && a > -125) cur = d.i;
-    if (cur !== before){ if (isCover(d.i)) Snd.riffle(3, 0.5); else Snd.page(620); }
-    animate(d.i, home(d.i), 700);
+    // finger speed over the last ~100ms, in px/ms
+    var t = d.trail, j = 0, now = t[t.length - 1][0];
+    while (j < t.length - 1 && now - t[j][0] > 100) j++;
+    var span = now - t[j][0], v = span > 0 ? (t[t.length - 1][1] - t[j][1]) / span : 0;
+    if (e && e.type === 'pointercancel') v = 0;
+    var i = d.i, a = angle[i], before = cur;
+    // turn on distance (past upright) or on a flick in either direction
+    var target = Math.abs(v) > .35 ? (v < 0 ? -180 : 0) : (a < -90 ? -180 : 0);
+    cur = target === -180 ? i + 1 : i;
+    // seed the spring with the finger's speed, converted to the page's angular speed
+    var sin = Math.max(.25, Math.abs(Math.sin(a / DEG)));
+    var w0 = Math.max(-1.2, Math.min(1.2, v / pagePx() * DEG / sin));
+    var back = (target === 0) === (d.a0 > -90);           // dropped where it started: snap back quickly
+    animate(i, target, back ? 420 : 720, w0);
+    for (var k = 0; k < L; k++) if (k !== i && (moving[k] || angle[k] !== home(k))) animate(k, home(k), 650);
+    if (cur !== before){ if (isCover(i)) Snd.riffle(3, 0.5); else Snd.page(620); }
     hint.style.visibility = 'hidden';
   }
   book.addEventListener('pointerup', endDrag);
   book.addEventListener('pointercancel', endDrag);
+  book.addEventListener('lostpointercapture', endDrag);
+  book.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 
   prevBtn.addEventListener('click', function(){ step(-1); });
   nextBtn.addEventListener('click', function(){ step(1); });
