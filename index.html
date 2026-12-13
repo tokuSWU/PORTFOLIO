@@ -93,36 +93,71 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 .contact-btn:active:not(:disabled){transform:none;opacity:.6}
 .contact-btn:focus-visible{outline:2px solid var(--pen);outline-offset:4px}
 .contact-panel{
-  position:absolute;top:calc(100% + 10px);left:0;z-index:1000;
-  width:max-content;min-width:250px;max-width:calc(100vw - 32px);
-  background:var(--paper);border:1px solid var(--ink);border-radius:2px;
-  box-shadow:0 18px 40px -16px rgba(29,28,31,.45),0 2px 6px rgba(29,28,31,.12);
-  padding:14px 16px 6px;font-size:clamp(13px,.25vw + 10px,15px);
-  transform-origin:top left;opacity:0;transform:translateY(-4px) scale(.97);
+  /* frosted glass: blurred, saturated backdrop under a thin white veil */
+  --glass-blur:blur(26px) saturate(185%);
+  position:absolute;top:calc(100% + 12px);left:-8px;z-index:1000;
+  width:max-content;min-width:264px;max-width:calc(100vw - 24px);
+  padding:16px 18px 8px;border-radius:18px;
+  background:linear-gradient(180deg,rgba(255,255,255,.74),rgba(255,255,255,.52));
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:.5px solid rgba(255,255,255,.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),          /* light catching the top edge */
+    inset 0 -1px 0 rgba(255,255,255,.3),
+    0 0 0 .5px rgba(29,28,31,.13),                /* hairline, so it holds its edge over white pages */
+    0 2px 6px rgba(29,28,31,.06),
+    0 26px 56px -18px rgba(29,28,31,.4);          /* depth: it floats above the book */
+  font-size:clamp(13px,.25vw + 10px,15px);
+  /* closed: smaller, unblurred and invisible; it grows out of the Contact button */
+  transform-origin:14px -6px;opacity:0;transform:translateY(-6px) scale(.94);
   visibility:hidden;pointer-events:none;
-  transition:opacity .12s ease-out,transform .12s ease-out,visibility 0s linear .12s;
+  transition:opacity .14s ease-out,transform .14s ease-out,visibility 0s linear .14s;
 }
 .contact-panel.open{
   opacity:1;transform:none;visibility:visible;pointer-events:auto;
-  transition:opacity .16s cubic-bezier(.23,1,.32,1),transform .2s cubic-bezier(.23,1,.32,1),visibility 0s;
+  transition:opacity .2s cubic-bezier(.32,.72,0,1),transform .3s cubic-bezier(.32,.72,0,1),visibility 0s;
+  animation:glass-in .3s cubic-bezier(.32,.72,0,1);
 }
-.cp-head{margin:0 0 4px;font-size:.78em;letter-spacing:.16em;text-transform:uppercase;color:var(--pen)}
+/* the blur builds as the card arrives, so it reads as glass materialising rather than a fade */
+@keyframes glass-in{
+  from{-webkit-backdrop-filter:blur(0) saturate(100%);backdrop-filter:blur(0) saturate(100%)}
+  to{-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+}
+.cp-head{margin:0 0 2px;font-size:.76em;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--pen)}
 .contact-panel ul{list-style:none;margin:0;padding:0}
 .contact-panel li{
   display:grid;grid-template-columns:1fr auto;grid-template-areas:"k b" "v b";
-  column-gap:18px;row-gap:3px;align-items:center;padding:10px 0;border-top:1px solid var(--grid);
+  column-gap:20px;row-gap:3px;align-items:center;padding:11px 0;
+  border-top:.5px solid rgba(29,28,31,.1);
 }
 .contact-panel li:first-child{border-top:0}
-.cp-k{grid-area:k;font-size:.74em;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.cp-v{grid-area:v;color:var(--ink);text-decoration:none;overflow-wrap:break-word;user-select:text;-webkit-user-select:text}
-.cp-v:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+/* text on glass: a touch heavier and darker than on paper, so it stays crisp over whatever is behind */
+.cp-k{grid-area:k;font-size:.72em;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:rgba(29,28,31,.56)}
+.cp-v{grid-area:v;color:var(--ink);font-weight:500;letter-spacing:0;text-decoration:none;overflow-wrap:break-word;user-select:text;-webkit-user-select:text}
+.cp-v:focus-visible{outline:2px solid var(--pen);outline-offset:3px;border-radius:3px}
+/* copy: a soft tinted capsule, solid black once copied */
 .cp-copy{
-  grid-area:b;position:relative;background:var(--paper);border:1px solid var(--ink);border-radius:2px;
-  padding:.4em .75em;font-size:.72em;letter-spacing:.08em;text-transform:uppercase;min-width:7.5em;
+  grid-area:b;position:relative;border:0;border-radius:999px;
+  background:rgba(29,28,31,.07);color:var(--ink);
+  padding:.5em 1em;font-size:.7em;font-weight:500;letter-spacing:.1em;text-transform:uppercase;min-width:7.6em;
 }
 .cp-copy::before{content:"";position:absolute;inset:-8px -6px}   /* larger tap target than it looks */
 .cp-copy.done{background:var(--ink);color:var(--paper)}
-@media (prefers-reduced-motion:reduce){.contact-panel,.contact-panel.open{transition:none}}
+.cp-copy:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .contact-panel,.contact-panel.open{transition:opacity .15s ease;transform:none;animation:none}
+}
+/* no blur available, or the viewer asked for less transparency: a solid frosted card instead */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .contact-panel{background:rgba(250,250,248,.97)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .contact-panel,.contact-panel.open{background:#fafaf8;-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+}
+@media (prefers-contrast:more){
+  .contact-panel,.contact-panel.open{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--ink);animation:none}
+  .cp-k{color:var(--ink)}
+}
 
 .name h1{
   margin:0;font-family:var(--font-display);font-weight:800;font-size:17px;
@@ -226,7 +261,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
   .tool:hover{background:var(--ink);color:var(--paper)}
   .contact-btn:hover{color:var(--ink)}
   .cp-v:hover{text-decoration:underline;text-underline-offset:3px}
-  .cp-copy:hover:not(.done){background:var(--table)}
+  .cp-copy:hover:not(.done){background:rgba(29,28,31,.12)}
   .arrow:hover:not(:disabled){background:var(--pen);border-color:var(--pen);color:var(--paper)}
   .thumb:hover{border-color:var(--ink)}
 }
