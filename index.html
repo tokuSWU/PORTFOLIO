@@ -62,6 +62,7 @@ body{
   font-size:clamp(11px,.3vw + 8.5px,15px);
   display:grid;
   grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr);   /* a long strip of spreads scrolls; it never widens the page */
   overflow:hidden;
 }
 button{font:inherit;color:inherit;cursor:pointer}
@@ -71,11 +72,11 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 .rail{
   position:relative;z-index:20;              /* the contact panel opens over the book */
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left));
+  padding:max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 8px max(20px,env(safe-area-inset-left));
 }
 .lead{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
 .name{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
-/* contact: a red-pen button beside the name, opening a small card from its top-left corner */
+/* contact: a quiet button under the name, opening a glass card from its corner */
 .contact{position:relative;flex-shrink:0}
 /* contact: quiet grey text under the name, with a small chevron that flips when open */
 .contact-btn{
@@ -172,9 +173,10 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 .tool[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 
 /* stage and book */
-.stage{position:relative;display:grid;place-items:center;overflow:hidden;min-height:0;padding:0 16px;touch-action:none}
-.rig{position:absolute;left:50%;top:50%;width:0;height:0;transition:transform .25s ease;will-change:transform}
-.rig.zoomed{transition:transform .08s linear;cursor:zoom-out}
+.stage{position:relative;display:grid;place-items:center;overflow:hidden;min-height:0;padding:0;touch-action:none}
+/* the camera: its transform is driven by springs in script, never by a CSS transition */
+.rig{position:absolute;left:50%;top:50%;width:0;height:0;will-change:transform}
+.rig.zoomed{cursor:zoom-out}
 .book{
   position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   cursor:grab;will-change:transform;
@@ -232,7 +234,10 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 }
 
 /* controls */
-.deck{padding:10px max(20px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left));display:grid;gap:10px;justify-items:center}
+/* page controls and the strip of spreads share one row where the screen is wide enough */
+.deck{padding:6px max(20px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:24px;row-gap:6px}
+.pager{flex-shrink:0}
+.deck{min-width:0}
 .pager{display:flex;align-items:center;gap:14px}
 .arrow{
   width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);background:var(--paper);
@@ -242,14 +247,24 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 .arrow:disabled{opacity:.3;cursor:default}
 .count{font-variant-numeric:tabular-nums;letter-spacing:.08em;text-transform:uppercase;min-width:13ch;text-align:center}
 .count b{font-weight:500;color:var(--pen)}
-.hint{color:var(--muted);margin:0;text-align:center}
+.hint{
+  /* first-visit tip: a small glass pill over the bottom of the book, gone after the first turn */
+  position:absolute;left:50%;bottom:clamp(10px,2.4vh,24px);z-index:600;transform:translateX(-50%);
+  margin:0;padding:.6em 1.15em;border-radius:999px;max-width:calc(100% - 32px);width:max-content;text-align:center;
+  color:var(--ink);background:rgba(255,255,255,.6);
+  -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(29,28,31,.12),0 10px 26px -12px rgba(29,28,31,.4);
+  pointer-events:none;transition:opacity .45s ease,transform .5s cubic-bezier(.32,.72,0,1);
+}
+.hint.gone{opacity:0;transform:translate(-50%,8px)}
+@media (prefers-reduced-transparency:reduce){.hint{background:#fafaf8;-webkit-backdrop-filter:none;backdrop-filter:none}}
 .strip{
-  display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px 2px 6px;overscroll-behavior-x:contain;
+  flex:0 1 auto;min-width:0;display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px 2px 4px;overscroll-behavior-x:contain;
   scrollbar-width:thin;
 }
 .thumb{
   flex:0 0 auto;padding:0;border:1px solid var(--grid);background:var(--paper);
-  position:relative;border-radius:1px;--th:clamp(40px,5.5vh,72px);
+  position:relative;border-radius:1px;--th:clamp(30px,4.2vh,50px);
 }
 .thumb img{display:block;height:var(--th);width:auto}
 .thumb i{
@@ -270,16 +285,21 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
 .thumb[aria-current="true"] i{color:var(--pen)}
 
 @media (max-width:560px){
-  .rail{padding:12px 16px}
+  .rail{padding:max(10px,env(safe-area-inset-top)) 14px 6px}
   .name span{display:none}
-  .deck{padding:8px 16px 12px}
-  .thumb{--th:36px}
+  .deck{padding:4px 14px calc(8px + env(safe-area-inset-bottom,0px))}
+  .thumb{--th:32px}
   #fsBtn{display:none}
 }
 @media (max-height:520px){
   .hint{display:none}
-  .thumb{--th:30px}
-  .rail{padding:8px 16px}
+  .name span{display:none}                 /* short screens: every line of chrome is book height lost */
+  .strip{flex:1 1 0}                       /* strip shares the row with the arrows and scrolls */
+  .deck{column-gap:14px}
+  .arrow{width:40px;height:40px}
+  .thumb{--th:24px}
+  .rail{padding:6px 16px 4px}
+  .deck{padding-top:2px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
 }
 </style>
 </head>
@@ -313,6 +333,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     <div class="rig" id="rig">
       <div class="book" id="book" role="group" aria-label="Portfolio flipbook"></div>
     </div>
+    <p class="hint" id="hint">Click the cover to open. Drag a page to turn it, or use the arrow keys.</p>
   </main>
 
   <footer class="deck">
@@ -321,7 +342,6 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
       <div class="count" id="count" aria-live="polite"></div>
       <button class="arrow" id="next" type="button" aria-label="Next page">&#8594;</button>
     </div>
-    <p class="hint" id="hint">Click the cover to open. Drag a page to turn it, or use the arrow keys.</p>
     <nav class="strip" id="strip" aria-label="All spreads"></nav>
   </footer>
 
@@ -554,11 +574,12 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
       f = from + (to - from) * ease(t); place();
       if (t < 1) fraf = requestAnimationFrame(step);
     });
+    kick();
   }
   // one step forward or back: in single-page view that is half a spread at a time
   function step(d){
     if (single && cur > 0 && cur < N - 1 && ((d > 0 && fT < 0) || (d < 0 && fT > 0))){
-      panTo(d, 450); settle(); hint.style.visibility = 'hidden'; return;
+      panTo(d, 450); settle(); hint.classList.add('gone'); return;
     }
     goTo(cur + d);
   }
@@ -598,6 +619,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     var w = 6.6 / dur, last = 0;
     moving[i] = true;
     settle();
+    kick();
     raf[i] = requestAnimationFrame(function step(now){
       var dt = last ? Math.min(64, now - last) : 16.7; last = now;
       var x = angle[i] - to, v = vel[i], e = Math.exp(-w * dt);
@@ -630,12 +652,14 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     if (target > from){ for (var i = from; i < target; i++) run(i, (k++) * 70); }
     else { for (var j = from - 1; j >= target; j--) run(j, (k++) * 70); }
     settle();
-    hint.style.visibility = 'hidden';
+    hint.classList.add('gone');
   }
 
   // sizing: fit a 2:1 spread inside the stage
   function fit(){
-    var sw = Math.max(120, stage.clientWidth - 32), sh = Math.max(100, stage.clientHeight - 36);
+    // a thin margin that scales with the screen: 8px on phones up to 20px on large displays
+    var m = Math.round(Math.min(20, Math.max(8, Math.min(innerWidth, innerHeight) * .016)));
+    var sw = Math.max(120, stage.clientWidth - 2 * m), sh = Math.max(100, stage.clientHeight - 2 * m);
     // page height H; each side is artwork (H) + binding strip (2 x hole inset) + spine gap.
     // The book is laid out at the size where ONE page fills the stage; the camera in place()
     // then scales it down as far as needed to frame the closed cover, the open spread, or one page.
@@ -667,7 +691,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
   // on release the spring takes over at the speed the finger was moving.
   // A page already turning can be caught and dragged back.
   var drag = null, DEG = 180 / Math.PI;
-  function pagePx(){ return W / 2 * camS; }
+  function pagePx(){ return book.getBoundingClientRect().width / 2; }   // on-screen, camera included
   function spineX(){ var r = book.getBoundingClientRect(); return r.left + r.width / 2; }
   book.addEventListener('pointerdown', function(e){
     if (zoomed || single || e.button > 0) return;
@@ -680,8 +704,10 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     var right = e.clientX > sx;
     if (!caught){ i = right ? cur : cur - 1; if (i < 0 || i >= L) i = -1; }
     if (caught){ cancelAnimationFrame(raf[i]); vel[i] = 0; moving[i] = true; book.classList.add('dragging'); }
-    drag = { x: e.clientX, a0: i >= 0 ? angle[i] : 0, i: i, right: right, moved: caught, id: e.pointerId,
-             trail: [[e.timeStamp, e.clientX]] };
+    var a0 = i >= 0 ? angle[i] : 0;
+    // grab offset in page widths, so the edge keeps its distance from the finger as the view eases back
+    drag = { x: e.clientX, a0: a0, g: Math.cos(a0 / DEG) - (e.clientX - sx) / pw, i: i, right: right, moved: caught,
+             id: e.pointerId, trail: [[e.timeStamp, e.clientX]] };
     try { book.setPointerCapture(e.pointerId); } catch (err) {}
   });
   book.addEventListener('pointermove', function(e){
@@ -698,7 +724,8 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
       settle();
     }
     // the page edge sits at cos(angle) of a page width from the spine; keep it under the finger
-    var rel = Math.cos(drag.a0 / DEG) + dx / pagePx();
+    var br = book.getBoundingClientRect();
+    var rel = (e.clientX - (br.left + br.width / 2)) / (br.width / 2) + drag.g;
     setAngle(drag.i, -Math.acos(Math.max(-1, Math.min(1, rel))) * DEG);
   });
   function endDrag(e){
@@ -726,7 +753,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     animate(i, target, back ? 420 : 720, w0);
     for (var k = 0; k < L; k++) if (k !== i && (moving[k] || angle[k] !== home(k))) animate(k, home(k), 650);
     if (cur !== before){ if (isCover(i)) Snd.riffle(3, 0.5); else Snd.page(620); }
-    hint.style.visibility = 'hidden';
+    hint.classList.add('gone');
   }
   book.addEventListener('pointerup', endDrag);
   book.addEventListener('pointercancel', endDrag);
@@ -745,20 +772,54 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     else if (e.key === 'Escape' && zoomed){ setZoom(false); }
   });
 
-  // zoom: 2.2x, the view follows the pointer or finger
+  // Camera. One transform on the rig, built from four critically damped springs: zoom, pull-back,
+  // and pan x/y. Every change of view starts from where the camera is, at the speed it already has,
+  // so zooming in or out, following the pointer while zoomed, and easing back while a page is
+  // pressed or turning all glide and can interrupt one another without a jump.
   var zoomed = false, Z = 2.2, zx = .5, zy = .5;
-  function applyZoom(){
-    if (!zoomed){ rig.style.transform = ''; return; }
-    var ox = Math.max(0, visW * Z - stage.clientWidth + 40);
-    var oy = Math.max(0, visH * Z - stage.clientHeight + 40);
-    rig.style.transform = 'translate(' + ((.5 - zx) * ox).toFixed(1) + 'px,' + ((.5 - zy) * oy).toFixed(1) + 'px) scale(' + Z + ')';
+  var PULL = .88;                       // how far the view eases back while pressing or turning
+  var HOLD = 220;                       // ms to stay back after the last page lands, so quick flips don't pump
+  var pressing = false, busyAt = -1e9, camRaf = 0, camLast = 0;
+  function spring(v, dur, eps, veps){ return { v: v, vel: 0, to: v, dur: dur, eps: eps, veps: veps }; }
+  var cam = { z: spring(1, 560, 3e-4, 2e-6), p: spring(1, 420, 3e-4, 2e-6), x: spring(0, 300, .1, .002), y: spring(0, 300, .1, .002) };
+  // a page counts as turning until it has visibly landed (within 4 degrees), not until its last
+  // fraction of a degree settles, so the view starts gliding back in as soon as the page is down
+  function anyTurning(){
+    for (var i = 0; i < L; i++) if (moving[i] && (Math.abs(angle[i] - home(i)) > 4 || (drag && drag.i === i))) return true;
+    return single && f !== fT;
   }
+  function springStep(sp, dt){
+    var w = 6.6 / sp.dur, x = sp.v - sp.to, e = Math.exp(-w * dt);
+    var nx = (x + (sp.vel + w * x) * dt) * e;
+    sp.vel = (sp.vel - w * (sp.vel + w * x) * dt) * e;
+    sp.v = sp.to + nx;
+    if (Math.abs(nx) < sp.eps && Math.abs(sp.vel) < sp.veps){ sp.v = sp.to; sp.vel = 0; return false; }
+    return true;
+  }
+  function camFrame(now){
+    var dt = camLast ? Math.min(64, now - camLast) : 16.7; camLast = now;
+    if (pressing || anyTurning()) busyAt = now;
+    var back = !zoomed && !reduce && now - busyAt < HOLD;
+    cam.p.to = back ? PULL : 1;
+    cam.p.dur = back ? 380 : 700;       // ease back briskly, glide in gently once the page has landed
+    cam.z.to = zoomed ? Z : 1;
+    var ox = zoomed ? Math.max(0, visW * Z - stage.clientWidth + 40) : 0;
+    var oy = zoomed ? Math.max(0, visH * Z - stage.clientHeight + 40) : 0;
+    cam.x.to = (.5 - zx) * ox; cam.y.to = (.5 - zy) * oy;
+    var live = false;
+    for (var k in cam) if (springStep(cam[k], reduce ? 1e9 : dt)) live = true;
+    rig.style.transform = 'translate(' + cam.x.v.toFixed(1) + 'px,' + cam.y.v.toFixed(1) + 'px) scale(' + (cam.z.v * cam.p.v).toFixed(4) + ')';
+    if (live || pressing || anyTurning() || now - busyAt < HOLD) camRaf = requestAnimationFrame(camFrame);
+    else { camRaf = 0; camLast = 0; }
+  }
+  function kick(){ if (!camRaf){ camLast = 0; camRaf = requestAnimationFrame(camFrame); } }
+  function applyZoom(){ kick(); }
   function setZoom(on){
     zoomed = on;
     rig.classList.toggle('zoomed', on);
     zoomBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     zoomBtn.textContent = on ? 'Zoom out' : 'Zoom in';
-    applyZoom();
+    kick();
     if (on) checkHD();
   }
   zoomBtn.addEventListener('click', function(){ zx = zy = .5; setZoom(!zoomed); });
@@ -767,8 +828,14 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     var r = stage.getBoundingClientRect();
     zx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     zy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-    applyZoom();
+    kick();
   });
+  // pressing the book eases the view back; letting go (and the page landing) brings it in again
+  stage.addEventListener('pointerdown', function(e){ if (!zoomed && e.button <= 0){ pressing = true; kick(); } });
+  function release(){ if (pressing){ pressing = false; kick(); } }
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
   var downAt = null;
   stage.addEventListener('pointerdown', function(e){ downAt = [e.clientX, e.clientY, zoomed]; });
   stage.addEventListener('pointerup', function(e){
