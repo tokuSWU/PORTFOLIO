@@ -246,6 +246,42 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     if (src.charAt(0) === 'p' && im.decode) im.decode().catch(function(){});
     return im;
   }
+  // Page images come in two sizes: p/ (1600 px a page) loads first and suits most screens;
+  // p/hd/ (2400 px) replaces it when the page shows larger than that on screen, or on zoom.
+  // The sharp copy is decoded off-screen before the swap, so a page never blanks.
+  var pageImgs = [], hdOn = false;
+  function pageImg(name, alt){
+    var im = img('p/' + name + '.webp', alt);
+    im.setAttribute('data-page', name);
+    pageImgs.push(im);
+    return im;
+  }
+  function useHD(){
+    if (hdOn) return;
+    hdOn = true;
+    // pages nearest the open spread first
+    var order = pageImgs.slice().sort(function(a, b){
+      return Math.abs(parseInt(a.getAttribute('data-page'), 10) - (cur + 1)) - Math.abs(parseInt(b.getAttribute('data-page'), 10) - (cur + 1));
+    });
+    var k = 0;
+    (function next(){
+      if (k >= order.length) return;
+      var el = order[k++], src = 'p/hd/' + el.getAttribute('data-page') + '.webp', pre = new Image();
+      pre.onload = function(){
+        var swap = function(){ el.src = src; next(); };
+        if (pre.decode) pre.decode().then(swap, swap); else swap();
+      };
+      pre.onerror = next;
+      pre.src = src;
+    })();
+  }
+  // largest a page ever appears on this screen, in device pixels: the closed cover, or a zoomed page
+  function checkHD(){
+    if (hdOn || !Hpx) return;
+    var pw = W / 2, dpr = window.devicePixelRatio || 1;
+    var biggest = Hpx * Math.min(1, SW / pw, SH / Hpx) * dpr * (zoomed ? Z : 1);
+    if (biggest > 1700) useHD();
+  }
   function div(cls){ var d = document.createElement('div'); d.className = cls; return d; }
 
   // 12 leaves, 13 states. State 0 is the closed front cover, state 12 the closed back cover,
@@ -260,9 +296,9 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
       leaf.className = 'leaf ' + (i === 0 ? 'first' : 'last');
     }
     var f = div('face front');
-    f.appendChild(i === 0 ? img('p/01a.jpg', 'Front cover') : img('p/' + pad(i + 1) + 'b.jpg', 'Spread ' + (i + 1) + ', right page'));
+    f.appendChild(i === 0 ? pageImg('01a', 'Front cover') : pageImg(pad(i + 1) + 'b', 'Spread ' + (i + 1) + ', right page'));
     var b = div('face back');
-    b.appendChild(i === L - 1 ? img('p/' + pad(N) + 'a.jpg', 'Back cover') : img('p/' + pad(i + 2) + 'a.jpg', 'Spread ' + (i + 2) + ', left page'));
+    b.appendChild(i === L - 1 ? pageImg(pad(N) + 'a', 'Back cover') : pageImg(pad(i + 2) + 'a', 'Spread ' + (i + 2) + ', left page'));
     var sf = div('shade'), sb = div('shade');
     f.appendChild(sf); b.appendChild(sb); shades.push([sf, sb]); dims.push('0'); zs.push(0);
     leaf.appendChild(f); leaf.appendChild(b);
@@ -522,6 +558,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     book.style.setProperty('--pitch', (H / RINGS).toFixed(3) + 'px');
     for (var i = 0; i < L; i++) if (!moving[i]) setAngle(i, home(i));
     applyZoom();
+    checkHD();
   }
 
   // Drag to turn. While the finger is down the page edge sits exactly under it (no easing);
@@ -620,6 +657,7 @@ button:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
     zoomBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     zoomBtn.textContent = on ? 'Zoom out' : 'Zoom in';
     applyZoom();
+    if (on) checkHD();
   }
   zoomBtn.addEventListener('click', function(){ zx = zy = .5; setZoom(!zoomed); });
   stage.addEventListener('pointermove', function(e){
